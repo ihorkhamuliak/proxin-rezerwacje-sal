@@ -27,8 +27,12 @@ def sprawdz_czas(poczatek: str, koniec: str) -> None:
 
 
 def koliduje(poczatek_a: str, koniec_a: str, poczatek_b: str, koniec_b: str) -> bool:
-    """Czy dwa przedziały czasu na siebie nachodzą."""
-    return poczatek_b <= poczatek_a < koniec_b
+    """Czy dwa przedziały czasu na siebie nachodzą.
+
+    Przedziały są lewostronnie domknięte [poczatek, koniec), więc stykanie się końcami
+    (9:00–10:00 i 10:00–11:00) nie jest kolizją (ZALOZENIA.md, pkt 3).
+    """
+    return poczatek_a < koniec_b and poczatek_b < koniec_a
 
 
 def lista_sal(polaczenie: sqlite3.Connection) -> list[dict]:

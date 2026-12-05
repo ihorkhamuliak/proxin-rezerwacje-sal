@@ -33,6 +33,19 @@ class TestRezerwacje(unittest.TestCase):
         with self.assertRaises(rezerwacje.BladRezerwacji):
             rezerwacje.zarezerwuj(self.db, 3, 1, "2026-12-07 09:30", "2026-12-07 10:15")
 
+    def test_nie_mozna_objac_innej_rezerwacji(self):
+        # Sala 1 jest zajęta 9:00–10:00; 8:00–11:00 obejmuje ją w całości.
+        with self.assertRaises(rezerwacje.BladRezerwacji):
+            rezerwacje.zarezerwuj(self.db, 3, 1, "2026-12-07 08:00", "2026-12-07 11:00")
+
+    def test_nie_mozna_skonczyc_w_trakcie_innej(self):
+        with self.assertRaises(rezerwacje.BladRezerwacji):
+            rezerwacje.zarezerwuj(self.db, 3, 1, "2026-12-07 08:30", "2026-12-07 09:30")
+
+    def test_rezerwacja_tuz_przed_inna(self):
+        # Kończy się dokładnie, gdy zaczyna się inna (9:00) — to nie kolizja.
+        rezerwacje.zarezerwuj(self.db, 3, 1, "2026-12-07 08:00", "2026-12-07 09:00")
+
     def test_koniec_przed_poczatkiem(self):
         with self.assertRaises(rezerwacje.BladRezerwacji):
             rezerwacje.zarezerwuj(self.db, 3, 3, "2026-12-07 13:00", "2026-12-07 12:00")
