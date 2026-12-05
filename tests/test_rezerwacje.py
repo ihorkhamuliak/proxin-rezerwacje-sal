@@ -67,6 +67,17 @@ class TestRezerwacje(unittest.TestCase):
         wiersze = rezerwacje.rezerwacje_dnia(self.db, "2026-12-07")
         self.assertNotIn(1, [r["id"] for r in wiersze])
 
+    def test_nie_mozna_odwolac_cudzej_rezerwacji(self):
+        # Rezerwacja 1 należy do najemcy 1.
+        with self.assertRaises(rezerwacje.BrakUprawnien):
+            rezerwacje.odwolaj(self.db, 3, 1)
+        wiersze = rezerwacje.rezerwacje_dnia(self.db, "2026-12-07")
+        self.assertIn(1, [r["id"] for r in wiersze])
+
+    def test_odwolanie_nieistniejacej_rezerwacji(self):
+        with self.assertRaises(rezerwacje.BladRezerwacji):
+            rezerwacje.odwolaj(self.db, 1, 999)
+
 
 if __name__ == "__main__":
     unittest.main()

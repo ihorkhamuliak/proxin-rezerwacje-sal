@@ -12,6 +12,10 @@ class BladRezerwacji(Exception):
     pass
 
 
+class BrakUprawnien(BladRezerwacji):
+    """Najemca próbuje zmienić coś, co nie należy do niego."""
+
+
 def sprawdz_czas(poczatek: str, koniec: str) -> None:
     try:
         p = datetime.strptime(poczatek, FORMAT_CZASU)
@@ -88,8 +92,15 @@ def zarezerwuj(
 
 
 def odwolaj(polaczenie: sqlite3.Connection, najemca_id: int, rezerwacja_id: int) -> None:
-    """Najemca odwołuje swoją rezerwację."""
-    kursor = polaczenie.execute("DELETE FROM rezerwacje WHERE id = ?", (rezerwacja_id,))
-    if kursor.rowcount == 0:
+    """Najemca odwołuje swoją rezerwację. Cudzej odwołać nie może (ZALOZENIA.md, pkt 4)."""
+    rezerwacja = polaczenie.execute(
+        "SELECT najemca_id FROM rezerwacje WHERE id = ?", (rezerwacja_id,)
+    ).fetchone()
+    if rezerwacja is None:
         raise BladRezerwacji(f"Nie ma rezerwacji o id {rezerwacja_id}")
+    if rezerwacja["najemca_id"] != najemca_id:
+        raise BrakUprawnien("Możesz odwołać tylko swoją rezerwację")
+    polaczenie.execute(
+        "DELETE FROM rezerwacje WHERE id = ? AND najemca_id = ?", (rezerwacja_id, najemca_id)
+    )
     polaczenie.commit()

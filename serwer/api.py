@@ -93,6 +93,8 @@ class Obsluga(SimpleHTTPRequestHandler):
             rezerwacje.odwolaj(self.polaczenie, najemca_id, rezerwacja_id)
         except ValueError:
             return self._blad(400, "Zły numer rezerwacji")
+        except rezerwacje.BrakUprawnien as e:
+            return self._blad(403, str(e))
         except rezerwacje.BladRezerwacji as e:
             return self._blad(404, str(e))
         return self._json(200, {"ok": True})

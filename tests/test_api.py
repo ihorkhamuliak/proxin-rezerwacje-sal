@@ -57,6 +57,21 @@ class TestApi(unittest.TestCase):
         )
         self.assertEqual(status, 401)
 
+    def test_odwolanie_cudzej_rezerwacji(self):
+        # Rezerwacja 3 należy do najemcy 3.
+        status, dane = self.zapytaj("DELETE", "/api/rezerwacje/3", najemca=1)
+        self.assertEqual(status, 403)
+        self.assertIn("blad", dane)
+
+    def test_odwolanie_wlasnej_rezerwacji(self):
+        _, nowa = self.zapytaj(
+            "POST", "/api/rezerwacje",
+            {"sala_id": 3, "poczatek": "2026-12-10 08:00", "koniec": "2026-12-10 09:00"},
+            najemca=2,
+        )
+        status, _ = self.zapytaj("DELETE", f"/api/rezerwacje/{nowa['id']}", najemca=2)
+        self.assertEqual(status, 200)
+
     def test_strona_glowna(self):
         with urllib.request.urlopen(self.adres + "/") as odp:
             self.assertIn("Rezerwacje sal", odp.read().decode("utf-8"))
