@@ -4,7 +4,7 @@ const $ = (sel) => document.querySelector(sel);
 
 // Dane z API wstawiamy przez innerHTML, więc tekst trzeba escapować
 // (nazwa najemcy typu <img onerror=...> wykonałaby się jako kod).
-const esc = (tekst) =>
+const escapuj = (tekst) =>
   String(tekst).replace(/[&<>"']/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[z]);
 
 function najemcaId() {
@@ -31,7 +31,7 @@ function pokazKomunikat(tekst, czyBlad = false) {
 async function wczytajNajemcow() {
   const najemcy = await api("GET", "/api/najemcy");
   $("#najemca").innerHTML = najemcy
-    .map((n) => `<option value="${esc(n.id)}">${esc(n.nazwa)}</option>`)
+    .map((n) => `<option value="${escapuj(n.id)}">${escapuj(n.nazwa)}</option>`)
     .join("");
 }
 
@@ -40,13 +40,13 @@ async function wczytajSale() {
   $("#sale tbody").innerHTML = sale
     .map(
       (s) => `<tr class="${s.czynna ? "" : "nieczynna"}">
-        <td>${esc(s.nazwa)}</td><td>${esc(s.pietro)}</td><td>${esc(s.miejsca)}</td>
+        <td>${escapuj(s.nazwa)}</td><td>${escapuj(s.pietro)}</td><td>${escapuj(s.miejsca)}</td>
         <td>${s.czynna ? "czynna" : "wyłączona"}</td></tr>`
     )
     .join("");
   $("#sala-wybor").innerHTML = sale
     .filter((s) => s.czynna)
-    .map((s) => `<option value="${esc(s.id)}">${esc(s.nazwa)} (${esc(s.miejsca)} os.)</option>`)
+    .map((s) => `<option value="${escapuj(s.id)}">${escapuj(s.nazwa)} (${escapuj(s.miejsca)} os.)</option>`)
     .join("");
 }
 
@@ -60,10 +60,10 @@ async function wczytajRezerwacje() {
   $("#rezerwacje tbody").innerHTML = lista
     .map(
       (r) => `<tr>
-        <td>${esc(r.poczatek.slice(11))}–${esc(r.koniec.slice(11))}</td>
-        <td>${esc(r.sala)}</td><td>${esc(r.najemca)}</td>
+        <td>${escapuj(r.poczatek.slice(11))}–${escapuj(r.koniec.slice(11))}</td>
+        <td>${escapuj(r.sala)}</td><td>${escapuj(r.najemca)}</td>
         <td>${String(r.najemca_id) === najemcaId()
-          ? `<button class="odwolaj" data-id="${esc(r.id)}">Odwołaj</button>` : ""}</td></tr>`
+          ? `<button class="odwolaj" data-id="${escapuj(r.id)}">Odwołaj</button>` : ""}</td></tr>`
     )
     .join("");
 }
@@ -116,8 +116,8 @@ async function szukajWolnych() {
     tabela.hidden = sale.length === 0;
     tabela.querySelector("tbody").innerHTML = sale
       .map(
-        (s) => `<tr><td>${esc(s.nazwa)}</td><td>${esc(s.pietro)}</td><td>${esc(s.miejsca)}</td>
-          <td><button class="zarezerwuj" data-id="${esc(s.id)}">Zarezerwuj</button></td></tr>`
+        (s) => `<tr><td>${escapuj(s.nazwa)}</td><td>${escapuj(s.pietro)}</td><td>${escapuj(s.miejsca)}</td>
+          <td><button class="zarezerwuj" data-id="${escapuj(s.id)}">Zarezerwuj</button></td></tr>`
       )
       .join("");
     const { dzien, od, do: doGodz } = ostatnieSzukanie;
