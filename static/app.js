@@ -2,6 +2,11 @@
 
 const $ = (sel) => document.querySelector(sel);
 
+// Dane z API wstawiamy przez innerHTML, więc tekst trzeba escapować
+// (nazwa najemcy typu <img onerror=...> wykonałaby się jako kod).
+const esc = (tekst) =>
+  String(tekst).replace(/[&<>"']/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[z]);
+
 function najemcaId() {
   return $("#najemca").value;
 }
@@ -26,7 +31,7 @@ function pokazKomunikat(tekst, czyBlad = false) {
 async function wczytajNajemcow() {
   const najemcy = await api("GET", "/api/najemcy");
   $("#najemca").innerHTML = najemcy
-    .map((n) => `<option value="${n.id}">${n.nazwa}</option>`)
+    .map((n) => `<option value="${esc(n.id)}">${esc(n.nazwa)}</option>`)
     .join("");
 }
 
@@ -35,19 +40,19 @@ async function wczytajSale() {
   $("#sale tbody").innerHTML = sale
     .map(
       (s) => `<tr class="${s.czynna ? "" : "nieczynna"}">
-        <td>${s.nazwa}</td><td>${s.pietro}</td><td>${s.miejsca}</td>
+        <td>${esc(s.nazwa)}</td><td>${esc(s.pietro)}</td><td>${esc(s.miejsca)}</td>
         <td>${s.czynna ? "czynna" : "wyłączona"}</td></tr>`
     )
     .join("");
   $("#sala-wybor").innerHTML = sale
     .filter((s) => s.czynna)
-    .map((s) => `<option value="${s.id}">${s.nazwa} (${s.miejsca} os.)</option>`)
+    .map((s) => `<option value="${esc(s.id)}">${esc(s.nazwa)} (${esc(s.miejsca)} os.)</option>`)
     .join("");
 }
 
 async function wczytajRezerwacje() {
   const dzien = $("#dzien").value;
-  const lista = await api("GET", `/api/rezerwacje?dzien=${dzien}`);
+  const lista = await api("GET", `/api/rezerwacje?dzien=${encodeURIComponent(dzien)}`);
   if (lista.length === 0) {
     $("#rezerwacje tbody").innerHTML = `<tr><td colspan="4">Brak rezerwacji</td></tr>`;
     return;
@@ -55,10 +60,10 @@ async function wczytajRezerwacje() {
   $("#rezerwacje tbody").innerHTML = lista
     .map(
       (r) => `<tr>
-        <td>${r.poczatek.slice(11)}–${r.koniec.slice(11)}</td>
-        <td>${r.sala}</td><td>${r.najemca}</td>
+        <td>${esc(r.poczatek.slice(11))}–${esc(r.koniec.slice(11))}</td>
+        <td>${esc(r.sala)}</td><td>${esc(r.najemca)}</td>
         <td>${String(r.najemca_id) === najemcaId()
-          ? `<button class="odwolaj" data-id="${r.id}">Odwołaj</button>` : ""}</td></tr>`
+          ? `<button class="odwolaj" data-id="${esc(r.id)}">Odwołaj</button>` : ""}</td></tr>`
     )
     .join("");
 }
