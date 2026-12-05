@@ -16,18 +16,34 @@ class BrakUprawnien(BladRezerwacji):
     """Najemca próbuje zmienić coś, co nie należy do niego."""
 
 
-def sprawdz_czas(poczatek: str, koniec: str) -> None:
+class BledneDane(BladRezerwacji):
+    """Zapytanie jest niepoprawne (format, godziny budynku), niezależnie od stanu bazy."""
+
+
+def _odczytaj_czas(tekst: str) -> datetime:
+    """Ścisły format RRRR-MM-DD GG:MM, z zerami wiodącymi.
+
+    strptime przyjmuje też '8:00' i '2026-12-7', a czas porównujemy jako tekst
+    (ZALOZENIA.md, pkt 6), więc taki zapis zepsułby porównania i wyszukiwanie po dniu.
+    """
     try:
-        p = datetime.strptime(poczatek, FORMAT_CZASU)
-        k = datetime.strptime(koniec, FORMAT_CZASU)
-    except ValueError:
-        raise BladRezerwacji("Czas podaj w formacie RRRR-MM-DD GG:MM")
+        wynik = datetime.strptime(tekst, FORMAT_CZASU)
+    except (TypeError, ValueError):
+        wynik = None
+    if wynik is None or wynik.strftime(FORMAT_CZASU) != tekst:
+        raise BledneDane("Czas podaj w formacie RRRR-MM-DD GG:MM")
+    return wynik
+
+
+def sprawdz_czas(poczatek: str, koniec: str) -> None:
+    p = _odczytaj_czas(poczatek)
+    k = _odczytaj_czas(koniec)
     if k <= p:
-        raise BladRezerwacji("Koniec musi być później niż początek")
+        raise BledneDane("Koniec musi być później niż początek")
     if p.date() != k.date():
-        raise BladRezerwacji("Rezerwacja musi zaczynać się i kończyć tego samego dnia")
+        raise BledneDane("Rezerwacja musi zaczynać się i kończyć tego samego dnia")
     if poczatek[11:] < GODZINA_OTWARCIA or koniec[11:] > GODZINA_ZAMKNIECIA:
-        raise BladRezerwacji(f"Budynek jest otwarty {GODZINA_OTWARCIA}–{GODZINA_ZAMKNIECIA}")
+        raise BledneDane(f"Budynek jest otwarty {GODZINA_OTWARCIA}–{GODZINA_ZAMKNIECIA}")
 
 
 def koliduje(poczatek_a: str, koniec_a: str, poczatek_b: str, koniec_b: str) -> bool:

@@ -70,12 +70,15 @@ class Obsluga(SimpleHTTPRequestHandler):
         najemca_id = self._najemca()
         if najemca_id is None:
             return self._blad(401, "Brak nagłówka X-Najemca-Id")
-        dane = self._cialo()
         try:
+            dane = self._cialo()
             nowe_id = rezerwacje.zarezerwuj(
                 self.polaczenie, najemca_id, int(dane["sala_id"]), dane["poczatek"], dane["koniec"]
             )
-        except (KeyError, ValueError):
+        except rezerwacje.BledneDane as e:
+            return self._blad(400, str(e))
+        except (KeyError, ValueError, TypeError):
+            # TypeError: np. "sala_id": null albo ciało, które nie jest obiektem JSON
             return self._blad(400, "Wymagane pola: sala_id, poczatek, koniec")
         except rezerwacje.BladRezerwacji as e:
             return self._blad(409, str(e))

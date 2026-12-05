@@ -57,6 +57,33 @@ class TestApi(unittest.TestCase):
         )
         self.assertEqual(status, 401)
 
+    def test_rezerwacja_zly_format_czasu(self):
+        status, dane = self.zapytaj(
+            "POST", "/api/rezerwacje",
+            {"sala_id": 4, "poczatek": "2026-12-09 8:00", "koniec": "2026-12-09 9:00"},
+            najemca=2,
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("blad", dane)
+
+    def test_rezerwacja_bez_sali(self):
+        # Wcześniej int(None) kończyło się błędem 500.
+        status, _ = self.zapytaj(
+            "POST", "/api/rezerwacje",
+            {"sala_id": None, "poczatek": "2026-12-09 08:00", "koniec": "2026-12-09 09:00"},
+            najemca=2,
+        )
+        self.assertEqual(status, 400)
+
+    def test_rezerwacja_kolizja_to_409(self):
+        # Sala 2 jest zajęta 13:00–15:00 dnia 2026-12-07.
+        status, _ = self.zapytaj(
+            "POST", "/api/rezerwacje",
+            {"sala_id": 2, "poczatek": "2026-12-07 12:00", "koniec": "2026-12-07 16:00"},
+            najemca=1,
+        )
+        self.assertEqual(status, 409)
+
     def test_odwolanie_cudzej_rezerwacji(self):
         # Rezerwacja 3 należy do najemcy 3.
         status, dane = self.zapytaj("DELETE", "/api/rezerwacje/3", najemca=1)

@@ -54,6 +54,23 @@ class TestRezerwacje(unittest.TestCase):
         with self.assertRaises(rezerwacje.BladRezerwacji):
             rezerwacje.zarezerwuj(self.db, 3, 3, "2026-12-07 19:30", "2026-12-07 20:30")
 
+    def test_przed_otwarciem_budynku(self):
+        with self.assertRaises(rezerwacje.BledneDane):
+            rezerwacje.zarezerwuj(self.db, 3, 3, "2026-12-07 06:30", "2026-12-07 07:30")
+
+    def test_caly_dzien_pracy_budynku(self):
+        rezerwacje.zarezerwuj(self.db, 3, 3, "2026-12-07 07:00", "2026-12-07 20:00")
+
+    def test_czas_bez_zera_wiodacego(self):
+        # '8:00' jako tekst jest "większe" niż '10:00' — taki zapis psułby porównania.
+        for poczatek, koniec in [
+            ("2026-12-07 8:00", "2026-12-07 10:00"),
+            ("2026-12-7 08:00", "2026-12-7 10:00"),
+        ]:
+            with self.subTest(poczatek=poczatek):
+                with self.assertRaises(rezerwacje.BledneDane):
+                    rezerwacje.zarezerwuj(self.db, 3, 3, poczatek, koniec)
+
     def test_sala_wylaczona(self):
         with self.assertRaises(rezerwacje.BladRezerwacji):
             rezerwacje.zarezerwuj(self.db, 3, 5, "2026-12-07 12:00", "2026-12-07 13:00")
