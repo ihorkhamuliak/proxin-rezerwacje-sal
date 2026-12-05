@@ -6,6 +6,7 @@ który strona wysyła na podstawie wyboru z listy.
 
 import json
 import sqlite3
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -17,11 +18,20 @@ KATALOG_STRONY = Path(__file__).resolve().parent.parent / "static"
 
 class Obsluga(SimpleHTTPRequestHandler):
     polaczenie: sqlite3.Connection  # ustawiane w utworz_serwer()
+    # Serwer obsługuje żądania w wielu wątkach, a połączenie z bazą jest jedno.
+    # Bez blokady dwa równoczesne POST-y mogły zarezerwować tę samą salę
+    # (sprawdzenie kolizji i INSERT nie są atomowe), a transakcje się mieszały.
+    blokada = threading.Lock()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(KATALOG_STRONY), **kwargs)
 
     # --- pomocnicze ---
+
+    def _baza(self, funkcja, *argumenty):
+        """Wywołuje funkcję z rezerwacje.py na wspólnym połączeniu, jedna naraz."""
+        with self.blokada:
+            return funkcja(self.polaczenie, *argumenty)
 
     def _json(self, status: int, dane) -> None:
         tresc = json.dumps(dane, ensure_ascii=False).encode("utf-8")
@@ -51,14 +61,14 @@ class Obsluga(SimpleHTTPRequestHandler):
         parametry = parse_qs(adres.query)
 
         if adres.path == "/api/sale":
-            return self._json(200, rezerwacje.lista_sal(self.polaczenie))
+            return self._json(200, self._baza(rezerwacje.lista_sal))
         if adres.path == "/api/najemcy":
-            return self._json(200, rezerwacje.lista_najemcow(self.polaczenie))
+            return self._json(200, self._baza(rezerwacje.lista_najemcow))
         if adres.path == "/api/rezerwacje":
             dzien = parametry.get("dzien", [""])[0]
             if not dzien:
                 return self._blad(400, "Brak parametru dzien")
-            return self._json(200, rezerwacje.rezerwacje_dnia(self.polaczenie, dzien))
+            return self._json(200, self._baza(rezerwacje.rezerwacje_dnia, dzien))
         if adres.path.startswith("/api/"):
             return self._blad(404, "Nie ma takiego adresu")
 
@@ -72,8 +82,8 @@ class Obsluga(SimpleHTTPRequestHandler):
             return self._blad(401, "Brak nagłówka X-Najemca-Id")
         try:
             dane = self._cialo()
-            nowe_id = rezerwacje.zarezerwuj(
-                self.polaczenie, najemca_id, int(dane["sala_id"]), dane["poczatek"], dane["koniec"]
+            nowe_id = self._baza(
+                rezerwacje.zarezerwuj, najemca_id, int(dane["sala_id"]), dane["poczatek"], dane["koniec"]
             )
         except rezerwacje.BledneDane as e:
             return self._blad(400, str(e))
@@ -93,7 +103,7 @@ class Obsluga(SimpleHTTPRequestHandler):
             return self._blad(401, "Brak nagłówka X-Najemca-Id")
         try:
             rezerwacja_id = int(sciezka.rsplit("/", 1)[1])
-            rezerwacje.odwolaj(self.polaczenie, najemca_id, rezerwacja_id)
+            self._baza(rezerwacje.odwolaj, najemca_id, rezerwacja_id)
         except ValueError:
             return self._blad(400, "Zły numer rezerwacji")
         except rezerwacje.BrakUprawnien as e:

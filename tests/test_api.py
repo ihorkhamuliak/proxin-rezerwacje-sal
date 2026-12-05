@@ -84,6 +84,26 @@ class TestApi(unittest.TestCase):
         )
         self.assertEqual(status, 409)
 
+    def test_rownoczesne_rezerwacje_tej_samej_sali(self):
+        # Przed blokadą w ok. 1/3 prób dwa równoczesne POST-y dostawały 201.
+        for proba in range(5):
+            dzien = f"2027-01-{proba + 1:02d}"
+            cialo = {"sala_id": 3, "poczatek": f"{dzien} 09:00", "koniec": f"{dzien} 10:00"}
+            bariera = threading.Barrier(8)
+            statusy = []
+
+            def wyslij():
+                bariera.wait()
+                statusy.append(self.zapytaj("POST", "/api/rezerwacje", cialo, najemca=1)[0])
+
+            watki = [threading.Thread(target=wyslij) for _ in range(8)]
+            for w in watki:
+                w.start()
+            for w in watki:
+                w.join()
+            with self.subTest(dzien=dzien):
+                self.assertEqual(sorted(statusy), [201] + [409] * 7)
+
     def test_odwolanie_cudzej_rezerwacji(self):
         # Rezerwacja 3 należy do najemcy 3.
         status, dane = self.zapytaj("DELETE", "/api/rezerwacje/3", najemca=1)
