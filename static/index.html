@@ -16,6 +16,22 @@
 
   <main>
     <section>
+      <h2>Wolne sale</h2>
+      <form id="szukaj">
+        <label>Dzień <input type="date" name="dzien" value="2026-12-07" required></label>
+        <label>Od <input type="time" name="od" value="09:00" step="900" min="07:00" max="20:00" required></label>
+        <label>Do <input type="time" name="do" value="10:00" step="900" min="07:00" max="20:00" required></label>
+        <label>Min. miejsc <input type="number" name="miejsca" min="1" placeholder="dowolnie"></label>
+        <button type="submit">Sprawdź</button>
+      </form>
+      <table id="wolne" hidden>
+        <thead><tr><th>Sala</th><th>Piętro</th><th>Miejsca</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="wolne-komunikat" role="status"></p>
+    </section>
+
+    <section>
       <h2>Sale</h2>
       <table id="sale">
         <thead><tr><th>Sala</th><th>Piętro</th><th>Miejsca</th><th>Stan</th></tr></thead>

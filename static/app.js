@@ -97,6 +97,66 @@ $("#nowa").addEventListener("submit", async (e) => {
   }
 });
 
+// --- wolne sale ---
+
+let ostatnieSzukanie = null; // {dzien, od, do, miejsca} — do ponownego sprawdzenia i rezerwacji
+
+function pokazWolneKomunikat(tekst, czyBlad = false) {
+  const el = $("#wolne-komunikat");
+  el.textContent = tekst;
+  el.className = czyBlad ? "blad" : "";
+}
+
+async function szukajWolnych() {
+  const p = new URLSearchParams(ostatnieSzukanie);
+  if (!ostatnieSzukanie.miejsca) p.delete("miejsca");
+  const tabela = $("#wolne");
+  try {
+    const sale = await api("GET", `/api/wolne-sale?${p}`);
+    tabela.hidden = sale.length === 0;
+    tabela.querySelector("tbody").innerHTML = sale
+      .map(
+        (s) => `<tr><td>${esc(s.nazwa)}</td><td>${esc(s.pietro)}</td><td>${esc(s.miejsca)}</td>
+          <td><button class="zarezerwuj" data-id="${esc(s.id)}">Zarezerwuj</button></td></tr>`
+      )
+      .join("");
+    const { dzien, od, do: doGodz } = ostatnieSzukanie;
+    pokazWolneKomunikat(
+      sale.length ? `Wolne ${dzien}, ${od}–${doGodz}: ${sale.length}` : "Brak wolnych sal w tym czasie"
+    );
+  } catch (err) {
+    tabela.hidden = true;
+    pokazWolneKomunikat(err.message, true);
+  }
+}
+
+$("#szukaj").addEventListener("submit", (e) => {
+  e.preventDefault();
+  ostatnieSzukanie = Object.fromEntries(new FormData(e.target));
+  szukajWolnych();
+});
+
+$("#wolne").addEventListener("click", async (e) => {
+  const salaId = e.target.dataset.id;
+  if (!salaId) return;
+  const { dzien, od, do: doGodz } = ostatnieSzukanie;
+  try {
+    const wynik = await api("POST", "/api/rezerwacje", {
+      sala_id: salaId,
+      poczatek: `${dzien} ${od}`,
+      koniec: `${dzien} ${doGodz}`,
+    });
+    await szukajWolnych();
+    pokazWolneKomunikat(`Zarezerwowano, numer ${wynik.id}`);
+    // Pokaż nową rezerwację w tabeli poniżej.
+    $("#dzien").value = dzien;
+    wczytajRezerwacje();
+  } catch (err) {
+    pokazWolneKomunikat(err.message, true);
+    szukajWolnych(); // ktoś mógł zająć salę w międzyczasie — odśwież listę
+  }
+});
+
 $("#dzien").addEventListener("change", wczytajRezerwacje);
 $("#najemca").addEventListener("change", wczytajRezerwacje);
 

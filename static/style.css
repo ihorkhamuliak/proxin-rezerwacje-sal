@@ -12,3 +12,6 @@ button { padding: 6px 14px; border: 0; border-radius: 6px; background: #1f4e8c; 
 button.odwolaj { background: #b23a3a; }
 .nieczynna { color: #8a8f99; }
 #komunikat.blad { color: #b23a3a; }
+#wolne-komunikat.blad { color: #b23a3a; }
+button.zarezerwuj { padding: 4px 10px; }
+input[type="number"] { width: 7em; }
