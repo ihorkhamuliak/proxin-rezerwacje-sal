@@ -96,5 +96,72 @@ class TestRezerwacje(unittest.TestCase):
             rezerwacje.odwolaj(self.db, 1, 999)
 
 
+class TestWolneSale(unittest.TestCase):
+    """Dane przykładowe: 2026-12-07 sala 1 zajęta 9:00–10:00 i 10:30–11:30,
+    sala 2 zajęta 13:00–15:00; 2026-12-08 sala 4 zajęta 10:00–12:00.
+    Sala 5 (Strzeszyn, 10 miejsc) jest wyłączona z użytku."""
+
+    def setUp(self):
+        self.db = baza.polacz(":memory:")
+
+    def tearDown(self):
+        self.db.close()
+
+    def wolne(self, dzien, od, do, miejsca=None):
+        return [s["id"] for s in rezerwacje.wolne_sale(self.db, dzien, od, do, miejsca)]
+
+    def test_zajeta_sala_nie_jest_wolna(self):
+        self.assertEqual(self.wolne("2026-12-07", "09:00", "10:00"), [2, 3, 4])
+
+    def test_kolejnosc_jak_na_liscie_sal(self):
+        # Piętro, potem nazwa: Cytadela, Warta (2. p.), Malta, Rusałka (4. p.).
+        self.assertEqual(self.wolne("2026-12-07", "07:00", "08:00"), [2, 1, 3, 4])
+
+    def test_stykanie_sie_koncami_to_nie_kolizja(self):
+        # Sala 1: 9:00–10:00 i 10:30–11:30, przerwa 10:00–10:30 jest wolna.
+        self.assertIn(1, self.wolne("2026-12-07", "10:00", "10:30"))
+
+    def test_przedzial_obejmujacy_rezerwacje(self):
+        # 12:00–16:00 obejmuje rezerwację sali 2 (13:00–15:00).
+        self.assertNotIn(2, self.wolne("2026-12-07", "12:00", "16:00"))
+
+    def test_przedzial_konczacy_sie_w_trakcie_rezerwacji(self):
+        self.assertNotIn(1, self.wolne("2026-12-07", "08:00", "09:30"))
+
+    def test_przedzial_wewnatrz_rezerwacji(self):
+        self.assertNotIn(2, self.wolne("2026-12-07", "13:30", "14:00"))
+
+    def test_rezerwacje_innego_dnia_nie_blokuja(self):
+        self.assertEqual(self.wolne("2026-12-08", "09:00", "10:00"), [2, 1, 3, 4])
+        self.assertNotIn(4, self.wolne("2026-12-08", "11:00", "12:00"))
+
+    def test_sala_wylaczona_nigdy_nie_jest_wolna(self):
+        # Strzeszyn ma 10 miejsc i nie ma rezerwacji, ale jest wyłączona.
+        self.assertEqual(self.wolne("2026-12-09", "09:00", "10:00", miejsca=10), [2, 4])
+
+    def test_minimalna_liczba_miejsc_wlacznie(self):
+        # Warta ma dokładnie 6 miejsc.
+        self.assertEqual(self.wolne("2026-12-09", "09:00", "10:00", miejsca=6), [2, 1, 4])
+
+    def test_brak_sali_z_tyloma_miejscami(self):
+        self.assertEqual(self.wolne("2026-12-09", "09:00", "10:00", miejsca=100), [])
+
+    def test_po_rezerwacji_sala_przestaje_byc_wolna(self):
+        rezerwacje.zarezerwuj(self.db, 3, 3, "2026-12-09 09:00", "2026-12-09 10:00")
+        self.assertNotIn(3, self.wolne("2026-12-09", "09:30", "11:00"))
+
+    def test_bledne_zapytania(self):
+        for od, do, miejsca in [
+            ("10:00", "09:00", None),  # koniec przed początkiem
+            ("19:00", "21:00", None),  # po zamknięciu budynku
+            ("06:00", "08:00", None),  # przed otwarciem
+            ("9:00", "10:00", None),  # brak zera wiodącego
+            ("09:00", "10:00", 0),  # liczba miejsc musi być dodatnia
+        ]:
+            with self.subTest(od=od, do=do, miejsca=miejsca):
+                with self.assertRaises(rezerwacje.BledneDane):
+                    rezerwacje.wolne_sale(self.db, "2026-12-09", od, do, miejsca)
+
+
 if __name__ == "__main__":
     unittest.main()

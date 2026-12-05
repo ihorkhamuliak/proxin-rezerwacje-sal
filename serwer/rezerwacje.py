@@ -81,6 +81,35 @@ def rezerwacje_dnia(polaczenie: sqlite3.Connection, dzien: str) -> list[dict]:
     return [dict(w) for w in wiersze]
 
 
+def wolne_sale(
+    polaczenie: sqlite3.Connection, dzien: str, od: str, do: str, miejsca: int | None = None
+) -> list[dict]:
+    """Sale, które można zarezerwować dnia `dzien` w godzinach od–do.
+
+    Te same reguły co przy rezerwacji: godziny budynku i ścisły format (pkt 1, 6),
+    sala wyłączona z użytku nigdy nie jest wolna (pkt 2), stykanie się końcami
+    z inną rezerwacją nie jest kolizją (pkt 3). `miejsca` = minimalna liczba miejsc.
+    """
+    poczatek, koniec = f"{dzien} {od}", f"{dzien} {do}"
+    sprawdz_czas(poczatek, koniec)
+    if miejsca is not None and miejsca < 1:
+        raise BledneDane("Minimalna liczba miejsc musi być dodatnia")
+
+    sale = polaczenie.execute(
+        "SELECT * FROM sale WHERE czynna = 1 AND miejsca >= ? ORDER BY pietro, nazwa",
+        (miejsca or 0,),
+    ).fetchall()
+    zajete = {
+        r["sala_id"]
+        for r in polaczenie.execute(
+            "SELECT sala_id, poczatek, koniec FROM rezerwacje WHERE substr(poczatek, 1, 10) = ?",
+            (dzien,),
+        )
+        if koliduje(poczatek, koniec, r["poczatek"], r["koniec"])
+    }
+    return [dict(s) for s in sale if s["id"] not in zajete]
+
+
 def zarezerwuj(
     polaczenie: sqlite3.Connection, najemca_id: int, sala_id: int, poczatek: str, koniec: str
 ) -> int:

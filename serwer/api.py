@@ -69,6 +69,17 @@ class Obsluga(SimpleHTTPRequestHandler):
             if not dzien:
                 return self._blad(400, "Brak parametru dzien")
             return self._json(200, self._baza(rezerwacje.rezerwacje_dnia, dzien))
+        if adres.path == "/api/wolne-sale":
+            dzien, od, do = (parametry.get(p, [""])[0] for p in ("dzien", "od", "do"))
+            if not (dzien and od and do):
+                return self._blad(400, "Wymagane parametry: dzien, od, do")
+            try:
+                miejsca = int(parametry["miejsca"][0]) if parametry.get("miejsca") else None
+                return self._json(200, self._baza(rezerwacje.wolne_sale, dzien, od, do, miejsca))
+            except ValueError:
+                return self._blad(400, "Parametr miejsca musi być liczbą")
+            except rezerwacje.BladRezerwacji as e:
+                return self._blad(400, str(e))
         if adres.path.startswith("/api/"):
             return self._blad(404, "Nie ma takiego adresu")
 

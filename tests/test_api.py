@@ -119,6 +119,41 @@ class TestApi(unittest.TestCase):
         status, _ = self.zapytaj("DELETE", f"/api/rezerwacje/{nowa['id']}", najemca=2)
         self.assertEqual(status, 200)
 
+    def test_wolne_sale(self):
+        status, dane = self.zapytaj("GET", "/api/wolne-sale?dzien=2026-12-07&od=09:00&do=10:00")
+        self.assertEqual(status, 200)
+        self.assertEqual([s["id"] for s in dane], [2, 3, 4])
+        self.assertEqual(set(dane[0]), {"id", "nazwa", "pietro", "miejsca", "czynna"})
+
+    def test_wolne_sale_z_minimalna_liczba_miejsc(self):
+        status, dane = self.zapytaj(
+            "GET", "/api/wolne-sale?dzien=2026-12-07&od=09:00&do=10:00&miejsca=10"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual([s["id"] for s in dane], [2, 4])
+
+    def test_wolne_sale_puste_miejsca_to_brak_filtra(self):
+        status, dane = self.zapytaj(
+            "GET", "/api/wolne-sale?dzien=2026-12-07&od=09:00&do=10:00&miejsca="
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual([s["id"] for s in dane], [2, 3, 4])
+
+    def test_wolne_sale_bledne_zapytania(self):
+        for zapytanie in [
+            "dzien=2026-12-07&od=09:00",  # brak "do"
+            "od=09:00&do=10:00",  # brak dnia
+            "dzien=2026-12-07&od=09:00&do=10:00&miejsca=abc",
+            "dzien=2026-12-07&od=09:00&do=10:00&miejsca=-1",
+            "dzien=2026-12-07&od=19:00&do=21:00",  # po zamknięciu budynku
+            "dzien=2026-12-07&od=10:00&do=09:00",
+            "dzien=07.12.2026&od=09:00&do=10:00",
+        ]:
+            with self.subTest(zapytanie=zapytanie):
+                status, dane = self.zapytaj("GET", "/api/wolne-sale?" + zapytanie)
+                self.assertEqual(status, 400)
+                self.assertIn("blad", dane)
+
     def test_strona_glowna(self):
         with urllib.request.urlopen(self.adres + "/") as odp:
             self.assertIn("Rezerwacje sal", odp.read().decode("utf-8"))
